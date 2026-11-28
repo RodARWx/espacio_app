@@ -127,3 +127,20 @@ git push -u origin feat/EAS-5-eventos-inmueble
    * Que `npm test` y `npm run build` pasen.
 5. Una vez aprobado (**Approve**), fusiona hacia **`dev`** usando **Create a merge commit** (conserva el historial individual de autores para `git shortlog` y `git log --first-parent`).
 6. Mueve el ticket en **Jira (`EAS`)** a **Done** y pega el link del PR en Confluence si aplica.
+
+---
+
+## 6. Roles del Equipo, Tareas Atómicas (Jira) y Cruce de Revisiones
+
+Para evitar conflictos en los mismos archivos y asegurar que **los 5 integrantes** tengan commits reales de contenido y revisiones de PR (Criterio 5), trabajamos bajo esta distribución oficial:
+
+| Integrante | Rol en ESPACIO | Carpetas / Áreas bajo su responsabilidad | Tickets Jira (`EAS`) | Revisa PRs de |
+| :--- | :--- | :--- | :--- | :--- |
+| **Rodrigo Sango** (`RodARWx`) | **Tech Lead / Arquitecto de Capas & Git Flow** | `src/domain/shared/DomainEvent.ts`, puertos `InmuebleRepository` / `AgendaRepository`, `src/application/busqueda-catalogo/`, Confluence `10.1` y `11.1`, integración `dev → main` | `EAS-3`, `EAS-12`, `EAS-10` | Sebastián (`EAS-13`), Jhostin (`EAS-7`), Dayana (`EAS-4`, `EAS-11`) |
+| **Jhostin Molina** | **UI/UX & Frontend Lead (Figma + Trazabilidad Visual)** | Prototipo público **Figma**, `src/app/page.tsx`, `src/components/`, Confluence `11.2` | `EAS-2`, `EAS-7`, `EAS-17` | Dayana (`EAS-9`) |
+| **Dayana Jácome** | **Documentación DDD, ADRs & Gobernanza** | Acceso público Confluence, `08. Contextos y mapa`, `12. Decisiones (ADR)`, `docs/context-map.md`, `docs/adr/README.md`, `README.md` (con enlaces e IA) | `EAS-1`, `EAS-4`, `EAS-11`, `EAS-9` | Rodrigo (`EAS-3`), Jhostin (`EAS-17`) |
+| **Sebastián Escuntar** (`siescuntar`) | **Domain & Infra Engineer (Catálogo y Verificación)** | Eventos en `Inmueble.ts`, `src/infrastructure/repositories/InMemoryInmuebleRepository.ts`, `src/application/gestion-verificacion/`, pruebas `application/` y Confluence `09.1–9.2` / `10.2` | `EAS-5`, `EAS-13`, `EAS-14`, `EAS-18` | Ioshua (`EAS-6`, `EAS-8`, `EAS-16`) |
+| **Ioshua Rosero** | **Domain & QA Engineer (Agendamiento y Calidad)** | Eventos en `SolicitudVisita`/`AgendaService`, `src/infrastructure/repositories/InMemoryAgendaRepository.ts`, `src/application/agendamiento-visitas/`, pruebas `invariantes.test.ts` y Confluence `10.3` | `EAS-6`, `EAS-15`, `EAS-16`, `EAS-8` | Sebastián (`EAS-5`, `EAS-14`, `EAS-18`) |
+
+> **Regla de convivencia en GitHub:** Cada persona abre ramas **solo** sobre sus tickets asignados (`EAS-*`) y **nunca aprueba ni fusiona su propio PR sin revisión de otro integrante**.
+
