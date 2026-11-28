@@ -9,7 +9,7 @@ Este documento define el estándar único de trabajo en GitHub para todo el equi
 1. **Cero commits directos a `main`:** La rama `main` solo recibe cambios mediante **Pull Request (PR) aprobado desde `dev`**.
 2. **Todo nace de `dev`:** Cada tarea atómica de Jira (`EAS-*`) se desarrolla en su propia rama creada desde `dev` y se integra de vuelta a **`dev`** mediante un PR revisado.
 3. **Trabajo individual visible (`git shortlog`):** Todos los integrantes deben subir commits con **contenido real** (código, pruebas, infraestructura, ADRs o documentación técnica — no solo cambios de espacios/formato) y **aprobar al menos 1–2 PRs** de compañeros.
-4. **Enlace obligatorio en PR:** Todo PR debe referenciar su ticket de Jira (ej. `EAS-5`) y describir qué cambia y cómo se probó.
+4. **Enlace obligatorio a Jira en cada PR:** Todo PR debe incluir en su descripción el enlace directo a su tarea en Jira (ej. `https://sistemas-uce.atlassian.net/browse/EAS-5`), qué cambia y cómo se probó (el repositorio ya incluye `.github/PULL_REQUEST_TEMPLATE.md` para autocompletarlo).
 
 ---
 
@@ -120,13 +120,15 @@ git push -u origin feat/EAS-5-eventos-inmueble
 ### Al abrir el Pull Request (PR)
 1. En GitHub, selecciona **base: `dev`** ← **compare: `tu-rama`**.
 2. Usa como título del PR el mismo formato Conventional Commit (ej. `feat(gestion): emitir eventos de dominio en Inmueble (EAS-5)`).
-3. Asigna al menos **1 revisor** de tu equipo (según el cruce de roles en Jira).
-4. Quien revisa verifica:
+3. En la descripción (que se autocompleta desde `.github/PULL_REQUEST_TEMPLATE.md`), **pega obligatoriamente el enlace completo de la tarea en Jira**: `https://sistemas-uce.atlassian.net/browse/EAS-<numero>`.
+4. Asigna al menos **1 revisor** de tu equipo (según el cruce de roles en Jira).
+5. Quien revisa verifica:
+   * Que el PR tenga el enlace real de la tarea en Jira.
    * Que los commits sigan esta guía.
    * Que no haya imports prohibidos dentro de `src/domain/` o `src/application/`.
    * Que `npm test` y `npm run build` pasen.
-5. Una vez aprobado (**Approve**), fusiona hacia **`dev`** usando **Create a merge commit** (conserva el historial individual de autores para `git shortlog` y `git log --first-parent`).
-6. Mueve el ticket en **Jira (`EAS`)** a **Done** y pega el link del PR en Confluence si aplica.
+6. Una vez aprobado (**Approve**), fusiona hacia **`dev`** usando **Create a merge commit** (conserva el historial individual de autores para `git shortlog` y `git log --first-parent`).
+7. Mueve el ticket en **Jira (`EAS`)** a **Done** y pega el link del PR en la página de Confluence si aplica.
 
 ---
 
