@@ -1,4 +1,5 @@
 import { Inmueble } from "@/domain/gestion-verificacion/Inmueble";
+import { DomainEvent } from "@/domain/shared/DomainEvent";
 import { DomainRuleViolationException } from "@/domain/shared/DomainRuleViolationException";
 import { ContactoDirecto } from "@/domain/shared/UbicuoTypes";
 import { FranjaHoraria } from "./FranjaHoraria";
@@ -7,6 +8,9 @@ import { SolicitudVisita } from "./SolicitudVisita";
 /**
  * Servicio de Dominio AgendaService & ContactoService.
  * Protege RN-01, RN-02, RN-05, RN-06 y RN-08.
+ * Coordina la emisión de SolicitudVisitaCreada, SolicitudVisitaConfirmada
+ * y SolicitudVisitaCancelada: los eventos son registrados por el agregado
+ * SolicitudVisita solo después de superar la invariante correspondiente.
  */
 export class AgendaService {
   public static readonly MAX_SOLICITUDES_ACTIVAS_POR_ARRENDATARIO = 3;
@@ -53,7 +57,8 @@ export class AgendaService {
       );
     }
 
-    // RN-06: El Propietario no puede solicitar visita sobre su propio Inmueble
+    // RN-06: El Propietario no puede solicitar visita sobre su propio Inmueble.
+    // El agregado emite SolicitudVisitaCreada al superar RN-02, RN-06 y RN-08.
     return new SolicitudVisita({
       id,
       inmuebleId: inmueble.id,
@@ -96,8 +101,18 @@ export class AgendaService {
       );
     }
 
+    // SolicitudVisita.confirmar() emite SolicitudVisitaConfirmada (RN-04 y RN-05).
     solicitudObjetivo.confirmar();
     franjaObjetivo.bloqueada = true;
+  }
+
+  /**
+   * Recolecta los eventos pendientes de las SolicitudVisita gestionadas por este servicio.
+   * Permite a la capa de aplicación despacharlos tras persistir, sin acoplar el dominio
+   * a un bus de eventos concreto.
+   */
+  public pullDomainEvents(solicitudes: SolicitudVisita[]): DomainEvent[] {
+    return solicitudes.flatMap((solicitud) => solicitud.pullDomainEvents());
   }
 
   /**
