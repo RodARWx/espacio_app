@@ -493,6 +493,116 @@ describe("Invariantes de Dominio ESPACIO (RN-01 a RN-10)", () => {
     expect(agenda.pullDomainEvents([primera, segunda])).toHaveLength(0);
   });
 
+  it("RN-03/RN-09: InmueblePublicado se emite solo tras superar la publicación válida", () => {
+    const inmueble = crearInmuebleBase({ estadoPublicacion: "BORRADOR" });
+    expect(inmueble.pullDomainEvents()).toHaveLength(0);
+
+    inmueble.publicar();
+    const eventos = inmueble.pullDomainEvents();
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0]).toMatchObject({
+      eventName: "InmueblePublicado",
+      contexto: "gestion-verificacion",
+      aggregateId: inmueble.id,
+    });
+    expect(eventos[0].payload).toMatchObject({
+      propietarioId: "prop-1",
+      tipoInmueble: "COMERCIAL",
+      canonMensualUsd: 550,
+      areaUtilM2: 58,
+    });
+    expect(inmueble.pullDomainEvents()).toHaveLength(0);
+
+    const sinCroquis = crearInmuebleBase({ croquisReferencial: undefined });
+    expect(() => sinCroquis.publicar()).toThrow(DomainRuleViolationException);
+    expect(sinCroquis.pullDomainEvents()).toHaveLength(0);
+  });
+
+  it("RN-07/RN-03: InmuebleVerificado solo se emite con rol ADMINISTRADOR", () => {
+    const inmueble = crearInmuebleBase({ estadoPublicacion: "EN_REVISION" });
+    inmueble.pullDomainEvents();
+
+    expect(() => inmueble.verificarPorAdministrador("PROPIETARIO")).toThrow(
+      DomainRuleViolationException
+    );
+    expect(inmueble.pullDomainEvents()).toHaveLength(0);
+
+    inmueble.verificarPorAdministrador("ADMINISTRADOR");
+    const eventos = inmueble.pullDomainEvents();
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0].eventName).toBe("InmuebleVerificado");
+    expect(eventos[0].payload).toMatchObject({
+      propietarioId: "prop-1",
+      sector: "La Carolina, Quito",
+    });
+  });
+
+  it("RN-07/RN-09: InmueblePausadoPorSpam se emite solo por ADMINISTRADOR", () => {
+    const inmueble = crearInmuebleBase({ estadoPublicacion: "PUBLICADO" });
+    inmueble.pullDomainEvents();
+
+    expect(() => inmueble.pausarPorSpam("ARRENDATARIO", "Spam detectado")).toThrow(
+      DomainRuleViolationException
+    );
+    expect(inmueble.pullDomainEvents()).toHaveLength(0);
+
+    inmueble.pausarPorSpam("ADMINISTRADOR", "Publicidad externa detectada");
+    const eventos = inmueble.pullDomainEvents();
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0].eventName).toBe("InmueblePausadoPorSpam");
+    expect(eventos[0].payload).toMatchObject({ motivo: "Publicidad externa detectada" });
+  });
+
+  it("RN-10: paginación con tamanoLote 2 entrega la página 2 y limita páginas", () => {
+    const busqueda = new BusquedaGeoespacialService();
+    const centro = { latitud: -0.180653, longitud: -78.484942 };
+    const inmuebles = [
+      crearInmuebleBase({
+        id: "inm-pag-1",
+        estadoPublicacion: "VERIFICADO",
+        coordenadas: centro,
+      }),
+      crearInmuebleBase({
+        id: "inm-pag-2",
+        estadoPublicacion: "VERIFICADO",
+        coordenadas: { latitud: -0.18075, longitud: -78.485 },
+      }),
+      crearInmuebleBase({
+        id: "inm-pag-3",
+        estadoPublicacion: "VERIFICADO",
+        coordenadas: { latitud: -0.1809, longitud: -78.4852 },
+      }),
+    ];
+
+    const filtro = { centro, radioMetros: 5000, pagina: 2, tamanoLote: 2 };
+    const pagina2 = busqueda.buscar(inmuebles, filtro);
+    expect(pagina2.totalCoincidencias).toBe(3);
+    expect(pagina2.totalPaginas).toBe(2);
+    expect(pagina2.paginaActual).toBe(2);
+    expect(pagina2.tamanoLote).toBe(2);
+    expect(pagina2.inmuebles.map(({ inmueble }) => inmueble.id)).toEqual(["inm-pag-3"]);
+
+    const paginaFuera = busqueda.buscar(inmuebles, { ...filtro, pagina: 99 });
+    expect(paginaFuera.paginaActual).toBe(2);
+    expect(paginaFuera.inmuebles).toHaveLength(1);
+  });
+
+  it("RN-10: rechaza radioMetros fuera de rango", () => {
+    const busqueda = new BusquedaGeoespacialService();
+    const inmueble = crearInmuebleBase({ estadoPublicacion: "VERIFICADO" });
+
+    for (const radioMetros of [0, -100]) {
+      expect(() =>
+        busqueda.buscar([inmueble], {
+          centro: inmueble.coordenadas,
+          radioMetros,
+          pagina: 1,
+          tamanoLote: 2,
+        })
+      ).toThrow(DomainRuleViolationException);
+    }
+  });
+
   it("CU-02: ComparadorEspacialService calcula métricas lado a lado", () => {
     const comparador = new ComparadorEspacialService();
     const a = crearInmuebleBase({ id: "inm-a", canonMensualUsd: 550 });
