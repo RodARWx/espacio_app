@@ -6,16 +6,16 @@
 
 ---
 
-## 1. Visión Estratégica y Clasificación de Subdominios
+## 1. Contextos Delimitados (Bounded Contexts) y Línea Gráfica
 
-ESPACIO aplica **Domain-Driven Design (DDD)** dividiendo el dominio del negocio en **3 Contextos Delimitados** desacoplados, apoyados por un **Shared Kernel** en `src/domain/shared/` y separados estrictamente por capas (`domain`, `application`, `infrastructure`, `app`):
+ESPACIO aplica **Domain-Driven Design (DDD)** dividiendo el dominio del negocio en **3 Contextos Delimitados** desacoplados, apoyados por un **Shared Kernel** en `src/domain/shared/` y alineados a la paleta de `src/app/globals.css`:
 
-| Contexto Delimitado | Tipo de Subdominio | Carpeta en `src/domain/` | Responsabilidad central | Reglas de negocio (`RN`) |
-| :--- | :--- | :--- | :--- | :--- |
-| **Búsqueda y Catálogo** (`busqueda-catalogo`) | **Core** | `src/domain/busqueda-catalogo/` | Búsqueda geoespacial por radio métrico (`FiltroGeoespacial`), carga paginada (máx. 10 `Inmueble` por lote) y comparación técnica lado a lado. | `RN-03`, `RN-10` |
-| **Agendamiento de Visitas** (`agendamiento-visitas`) | **Soporte** | `src/domain/agendamiento-visitas/` | Gestión de `FranjaHoraria`, ciclo de vida de `SolicitudVisita`, control antisolapamiento, límite de solicitudes activas y liberación condicionada de `ContactoDirecto`. | `RN-01`, `RN-02`, `RN-05`, `RN-06`, `RN-08` |
-| **Gestión y Verificación** (`gestion-verificacion`) | **Genérico / Base de Oferta** | `src/domain/gestion-verificacion/` | Ciclo de publicación del agregado `Inmueble`, integridad de `DimensionReferencial` y `CroquisReferencial`, `VerificacionAnunciante`, auditoría del `Administrador` y `CodigoQR`. | `RN-03`, `RN-04`, `RN-07`, `RN-09` |
-| **Núcleo Compartido** (`Shared Kernel`) | **Shared Kernel** | `src/domain/shared/` | Contrato `DomainEvent` (`crearDomainEvent`), excepciones `DomainRuleViolationException` y tipos del lenguaje ubicuo (`UbicuoTypes`). | Transversal (`RN-01`..`RN-10`) |
+| Contexto Delimitado | Tipo de Subdominio | Color en Línea Gráfica (`globals.css`) | Carpeta en `src/domain/` | Responsabilidad principal | Agregados, VOs, Servicios y Puertos | Reglas (`RN`) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Gestión y Verificación** (`gestion-verificacion`) | **Genérico / Base de Oferta** | `#E67E22` (`--color-espacio-verificacion`) | `src/domain/gestion-verificacion/` | Ciclo de publicación del `Inmueble`, integridad de medidas y esquema espacial, verificación de identidad del `Propietario`, auditoría del `Administrador` y `CodigoQR`. | Agregado `Inmueble`; VOs `DimensionReferencial`, `CroquisReferencial`, `VerificacionAnunciante`, `CodigoQR`. | `RN-03`, `RN-04`, `RN-07`, `RN-09` |
+| **Búsqueda y Catálogo** (`busqueda-catalogo`) | **Core** | `#20A69A` (`--color-espacio-acento`) | `src/domain/busqueda-catalogo/` | Búsqueda geoespacial por radio métrico (`FiltroGeoespacial`), carga paginada (máx. 10 `Inmueble` por lote) y comparación técnica lado a lado. | Servicios `BusquedaGeoespacialService`, `ComparadorEspacialService`; Puerto `InmuebleRepository`. | `RN-03`, `RN-10` |
+| **Agendamiento de Visitas** (`agendamiento-visitas`) | **Soporte** | `#17324D` (`--color-espacio-primario`) | `src/domain/agendamiento-visitas/` | Gestión de `FranjaHoraria`, ciclo de vida de `SolicitudVisita`, control antisolapamiento, límite de 3 solicitudes activas y liberación condicionada de `ContactoDirecto`. | Agregado `SolicitudVisita`; Entidad `FranjaHoraria`; Servicio `AgendaService`; Puerto `AgendaRepository`. | `RN-01`, `RN-02`, `RN-05`, `RN-06`, `RN-08` |
+| **Núcleo Compartido** (`shared`) | **Shared Kernel** | `#6C7A89` (`--color-espacio-secundario`) | `src/domain/shared/` | Contrato `DomainEvent` (`crearDomainEvent`), excepciones `DomainRuleViolationException` y tipos transversales del Lenguaje Ubicuo (`UbicuoTypes`). | `DomainEvent`, `DomainRuleViolationException`, `UbicuoTypes`. | Transversal (`RN-01`..`RN-10`) |
 
 ---
 
@@ -40,14 +40,19 @@ flowchart LR
 
 ---
 
-## 3. Relaciones e Integración entre Contextos
+## 3. Patrones de Integración, Contratos y Desacoplamiento
 
 | Relación | Upstream (U) | Downstream (D) | Patrón DDD | Mecanismo real en el código |
 | :--- | :--- | :--- | :--- | :--- |
-| **1. Catálogo alimentado por Gestión** | `gestion-verificacion` | `busqueda-catalogo` | **Customer-Supplier** + **Published Language** | `BusquedaGeoespacialService` y `ComparadorEspacialService` consumen `Inmueble` mediante el puerto `InmuebleRepository`, filtrando solo estados `"PUBLICADO"` o `"VERIFICADO"`. `Inmueble` emite `InmueblePublicado`, `InmuebleVerificado` e `InmueblePausadoPorSpam`. |
-| **2. Visitas sobre oferta verificada** | `gestion-verificacion` | `agendamiento-visitas` | **Customer-Supplier** | `AgendaService` consulta `inmueble.id`, `inmueble.propietarioId` (`RN-06`) e `inmueble.contactoPropietario` (`RN-05`). Para `RN-04`, `Inmueble.actualizarEspecificacionesEspaciales()` recibe `tieneVisitasConfirmadasPendientes: boolean` sin importar `SolicitudVisita`, evitando dependencias circulares. |
-| **3. Navegación hacia agenda** | `busqueda-catalogo` | `agendamiento-visitas` | **Separate Ways** | No hay `import` directo entre ambos contextos en `src/domain/`. El `Arrendatario` selecciona un `Inmueble` en el catálogo y el caso de uso / UI inicia `SolicitudVisita` usando `inmuebleId`. |
-| **4. Núcleo común de dominio** | `shared` | Los 3 contextos | **Shared Kernel** | `UbicuoTypes.ts`, `DomainEvent.ts` y `DomainRuleViolationException.ts` definen el contrato compartido de actores, estados, códigos `RN-XX` y eventos. |
+| **1. Catálogo alimentado por Gestión** | `gestion-verificacion` | `busqueda-catalogo` | **Customer / Supplier** · **Published Language** · **Open Host Service (OHS)** | `InmuebleRepository` expone el contrato estándar de consulta (`obtenerTodos`, `obtenerPorId`, `guardar`). `BusquedaGeoespacialService` y `ComparadorEspacialService` filtran solo `PUBLICADO` o `VERIFICADO` y proyectan resultados (`InmuebleConDistancia`, `ResultadoComparacionEspacial`). `Inmueble` publica eventos (`InmueblePublicado`, `InmuebleVerificado`, `InmueblePausadoPorSpam`). |
+| **2. Visitas sobre oferta verificada** | `gestion-verificacion` | `agendamiento-visitas` | **Customer / Supplier** · **Anti-Corruption Layer (ACL) por contrato mínimo** | `AgendaService` consulta únicamente `inmueble.id`, `inmueble.propietarioId` (`RN-06`) y `inmueble.contactoPropietario` (`RN-05`) sin mutar el estado de `Inmueble`. A su vez, `Inmueble.actualizarEspecificacionesEspaciales()` protege `RN-04` recibiendo solo el booleano `tieneVisitasConfirmadasPendientes`, evitando importar `SolicitudVisita` y eliminando acoplamiento circular. |
+| **3. Navegación hacia agenda** | `busqueda-catalogo` | `agendamiento-visitas` | **Separate Ways** | No existe `import` directo entre ambos contextos en `src/domain/`. La coordinación ocurre en `src/application/` / UI mediante `inmuebleId`. |
+| **4. Núcleo común e Infraestructura** | `shared` / `infrastructure` | Los 3 contextos | **Shared Kernel** · **ACL de persistencia** | `UbicuoTypes.ts`, `DomainEvent.ts` y `DomainRuleViolationException.ts` definen el lenguaje común; `InMemoryInmuebleRepository` e implementaciones de `AgendaRepository` traducen datos semilla (`datosIniciales.ts`) hacia los puertos del dominio. |
+
+### Cómo se protegen `RN-04`, `RN-05` y `RN-06` sin acoplar los límites
+* **`RN-04` (inmutabilidad espacial con visitas confirmadas):** `Inmueble` no consulta a `AgendaRepository` ni importa `SolicitudVisita`; recibe `tieneVisitasConfirmadasPendientes: boolean` desde la capa de aplicación, manteniendo `gestion-verificacion` libre de dependencias hacia `agendamiento-visitas`.
+* **`RN-05` (privacidad de `ContactoDirecto`):** `AgendaService.obtenerContactoSiConfirmada()` actúa como compuerta: solo entrega `inmueble.contactoPropietario` si `SolicitudVisita.estado` es `CONFIRMADA` o `REALIZADA`; en otro caso retorna `null`.
+* **`RN-06` (prohibición de autoagendamiento):** `SolicitudVisita` verifica en su constructor que `arrendatarioId !== propietarioId` usando únicamente el identificador `propietarioId` proveniente de `Inmueble`.
 
 ---
 
