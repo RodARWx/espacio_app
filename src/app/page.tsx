@@ -1,5 +1,9 @@
 "use client";
 
+import { ConfirmarVisitaUseCase } from "@/application/agendamiento-visitas/ConfirmarVisitaUseCase";
+import { SolicitarVisitaUseCase } from "@/application/agendamiento-visitas/SolicitarVisitaUseCase";
+import { PublicarInmuebleUseCase } from "@/application/gestion-verificacion/PublicarInmuebleUseCase";
+import { VerificarInmuebleUseCase } from "@/application/gestion-verificacion/VerificarInmuebleUseCase";
 import { ComparadorModal } from "@/components/ComparadorModal";
 import { CroquisInteractivo } from "@/components/CroquisInteractivo";
 import { AgendaService } from "@/domain/agendamiento-visitas/AgendaService";
@@ -11,12 +15,8 @@ import { DimensionReferencial } from "@/domain/gestion-verificacion/DimensionRef
 import { Inmueble } from "@/domain/gestion-verificacion/Inmueble";
 import { DomainRuleViolationException } from "@/domain/shared/DomainRuleViolationException";
 import { RolActor, TipoInmueble } from "@/domain/shared/UbicuoTypes";
-import {
-  CENTRO_LA_CAROLINA,
-  crearCatalogoInicial,
-  crearFranjasIniciales,
-  crearSolicitudesIniciales,
-} from "@/infrastructure/seed/datosIniciales";
+import { InMemoryAgendaRepository } from "@/infrastructure/repositories/InMemoryAgendaRepository";
+import { InMemoryInmuebleRepository } from "@/infrastructure/repositories/InMemoryInmuebleRepository";
 import {
   AlertTriangle,
   ArrowRight,
@@ -38,6 +38,15 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 
+const CENTRO_LA_CAROLINA = { latitud: -0.180653, longitud: -78.484699 };
+
+const inmuebleRepository = new InMemoryInmuebleRepository();
+const agendaRepository = new InMemoryAgendaRepository();
+const publicarInmuebleUseCase = new PublicarInmuebleUseCase(inmuebleRepository);
+const verificarInmuebleUseCase = new VerificarInmuebleUseCase(inmuebleRepository);
+const solicitarVisitaUseCase = new SolicitarVisitaUseCase(inmuebleRepository, agendaRepository);
+const confirmarVisitaUseCase = new ConfirmarVisitaUseCase(agendaRepository);
+
 const busquedaService = new BusquedaGeoespacialService();
 const agendaService = new AgendaService();
 
@@ -46,10 +55,14 @@ type PasoArrendatario = "BUSQUEDA" | "FICHA" | "ENCAJE" | "COMPARAR";
 export default function EspacioHome() {
   const [rolActual, setRolActual] = useState<RolActor>("ARRENDATARIO");
   const [pasoActual, setPasoActual] = useState<PasoArrendatario>("BUSQUEDA");
-  const [inmuebles, setInmuebles] = useState<Inmueble[]>(() => crearCatalogoInicial());
-  const [franjas, setFranjas] = useState<FranjaHoraria[]>(() => crearFranjasIniciales());
+  const [inmuebles, setInmuebles] = useState<Inmueble[]>(() =>
+    inmuebleRepository.obtenerTodos()
+  );
+  const [franjas, setFranjas] = useState<FranjaHoraria[]>(() =>
+    agendaRepository.obtenerTodasLasFranjas()
+  );
   const [solicitudes, setSolicitudes] = useState<SolicitudVisita[]>(() =>
-    crearSolicitudesIniciales()
+    agendaRepository.obtenerTodasLasSolicitudes()
   );
 
   // Filtros dimensionales y geoespaciales (Figma 01 + RN-10)
@@ -179,16 +192,15 @@ export default function EspacioHome() {
   const handleSolicitarVisita = (franja: FranjaHoraria) => {
     if (!fichaSeleccionada) return;
     try {
-      const nuevaSolicitud = agendaService.crearSolicitudVisita({
+      solicitarVisitaUseCase.ejecutar({
         id: `sol-${Date.now()}`,
-        inmueble: fichaSeleccionada,
+        inmuebleId: fichaSeleccionada.id,
         arrendatarioId: "arr-sebastian",
         arrendatarioNombre: "Sebastián (Arrendatario)",
-        franjaHoraria: franja,
-        solicitudesExistentes: solicitudes,
+        franjaHorariaId: franja.id,
         notaArrendatario: "Interesado en verificar medidas reales y distribución.",
       });
-      setSolicitudes((prev) => [nuevaSolicitud, ...prev]);
+      setSolicitudes(agendaRepository.obtenerTodasLasSolicitudes());
       setAlertaDominio({
         tipo: "ok",
         mensaje: `SolicitudVisita emitida en estado SOLICITADA para ${franja.fechaIso} (${franja.horaInicio}-${franja.horaFin}). Contacto oculto hasta confirmación (RN-05).`,
@@ -201,17 +213,10 @@ export default function EspacioHome() {
   };
 
   const handleConfirmarVisita = (solicitud: SolicitudVisita) => {
-    const franja = franjas.find((f) => f.id === solicitud.franjaHorariaId);
-    if (!franja) return;
     try {
-      agendaService.confirmarSolicitudVisita({
-        solicitudObjetivo: solicitud,
-        franjaObjetivo: franja,
-        todasLasSolicitudes: solicitudes,
-        todasLasFranjas: franjas,
-      });
-      setSolicitudes([...solicitudes]);
-      setFranjas([...franjas]);
+      confirmarVisitaUseCase.ejecutar({ solicitudId: solicitud.id });
+      setSolicitudes(agendaRepository.obtenerTodasLasSolicitudes());
+      setFranjas(agendaRepository.obtenerTodasLasFranjas());
       setAlertaDominio({
         tipo: "ok",
         mensaje:
@@ -271,7 +276,7 @@ export default function EspacioHome() {
       });
 
       const nuevoId = `inm-${Date.now()}`;
-      const nuevo = new Inmueble({
+      publicarInmuebleUseCase.ejecutar({
         id: nuevoId,
         titulo: nuevoTitulo || "Nuevo Espacio en Arriendo",
         descripcion: "Publicado desde módulo CU-01 con especificación espacial completa.",
@@ -297,20 +302,13 @@ export default function EspacioHome() {
           identidadComprobada: true,
           esPublicidadComercialExterna: esSpamPrueba,
         },
-        estadoPublicacion: "EN_REVISION",
         codigoQR: {
           token: `ESP-${nuevoId.slice(-4)}`,
           urlDirecta: `/?inmueble=${nuevoId}`,
         },
       });
 
-      if (esSpamPrueba) {
-        nuevo.publicar();
-      }
-
-      setInmuebles((prev) => [nuevo, ...prev]);
-      setFranjas((prev) => [
-        ...prev,
+      agendaRepository.guardarFranja(
         new FranjaHoraria({
           id: `fr-${Date.now()}`,
           inmuebleId: nuevoId,
@@ -318,13 +316,15 @@ export default function EspacioHome() {
           horaInicio: "10:00",
           horaFin: "11:00",
           bloqueada: false,
-        }),
-      ]);
+        })
+      );
+      setInmuebles(inmuebleRepository.obtenerTodos());
+      setFranjas(agendaRepository.obtenerTodasLasFranjas());
       setNuevoTitulo("");
       setAlertaDominio({
         tipo: "ok",
         mensaje:
-          "Inmueble registrado en estado EN_REVISION con DimensionReferencial, CroquisReferencial y FranjaHoraria (CU-01).",
+          "Inmueble publicado con DimensionReferencial, CroquisReferencial y FranjaHoraria (CU-01).",
       });
     } catch (err) {
       if (err instanceof DomainRuleViolationException) {
@@ -335,8 +335,12 @@ export default function EspacioHome() {
 
   const handleVerificarAdmin = (inmueble: Inmueble) => {
     try {
-      inmueble.verificarPorAdministrador(rolActual);
-      setInmuebles([...inmuebles]);
+      verificarInmuebleUseCase.ejecutar({
+        inmuebleId: inmueble.id,
+        rolEjecutor: rolActual,
+        accion: "VERIFICAR",
+      });
+      setInmuebles(inmuebleRepository.obtenerTodos());
       setAlertaDominio({
         tipo: "ok",
         mensaje: `Inmueble "${inmueble.titulo}" marcado como VERIFICADO por Administrador (RN-07).`,
@@ -350,11 +354,13 @@ export default function EspacioHome() {
 
   const handlePausarSpamAdmin = (inmueble: Inmueble) => {
     try {
-      inmueble.pausarPorSpam(
-        rolActual,
-        "Bloqueado por filtro anti-publicidad comercial externa (RN-09)."
-      );
-      setInmuebles([...inmuebles]);
+      verificarInmuebleUseCase.ejecutar({
+        inmuebleId: inmueble.id,
+        rolEjecutor: rolActual,
+        accion: "PAUSAR_SPAM",
+        motivo: "Bloqueado por filtro anti-publicidad comercial externa (RN-09).",
+      });
+      setInmuebles(inmuebleRepository.obtenerTodos());
       setAlertaDominio({
         tipo: "ok",
         mensaje: `Publicación "${inmueble.titulo}" pausada por auditoría (RN-09).`,
