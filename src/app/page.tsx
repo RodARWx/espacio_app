@@ -2,6 +2,8 @@
 
 import { ConfirmarVisitaUseCase } from "@/application/agendamiento-visitas/ConfirmarVisitaUseCase";
 import { SolicitarVisitaUseCase } from "@/application/agendamiento-visitas/SolicitarVisitaUseCase";
+import { BuscarInmueblesUseCase } from "@/application/busqueda-catalogo/BuscarInmueblesUseCase";
+import { CompararInmueblesUseCase } from "@/application/busqueda-catalogo/CompararInmueblesUseCase";
 import { PublicarInmuebleUseCase } from "@/application/gestion-verificacion/PublicarInmuebleUseCase";
 import { VerificarInmuebleUseCase } from "@/application/gestion-verificacion/VerificarInmuebleUseCase";
 import { ComparadorModal } from "@/components/ComparadorModal";
@@ -9,7 +11,6 @@ import { CroquisInteractivo } from "@/components/CroquisInteractivo";
 import { AgendaService } from "@/domain/agendamiento-visitas/AgendaService";
 import { FranjaHoraria } from "@/domain/agendamiento-visitas/FranjaHoraria";
 import { SolicitudVisita } from "@/domain/agendamiento-visitas/SolicitudVisita";
-import { BusquedaGeoespacialService } from "@/domain/busqueda-catalogo/BusquedaGeoespacialService";
 import { CroquisReferencial } from "@/domain/gestion-verificacion/CroquisReferencial";
 import { DimensionReferencial } from "@/domain/gestion-verificacion/DimensionReferencial";
 import { Inmueble } from "@/domain/gestion-verificacion/Inmueble";
@@ -42,12 +43,12 @@ const CENTRO_LA_CAROLINA = { latitud: -0.180653, longitud: -78.484699 };
 
 const inmuebleRepository = new InMemoryInmuebleRepository();
 const agendaRepository = new InMemoryAgendaRepository();
+const buscarInmueblesUseCase = new BuscarInmueblesUseCase(inmuebleRepository);
+const compararInmueblesUseCase = new CompararInmueblesUseCase(inmuebleRepository);
 const publicarInmuebleUseCase = new PublicarInmuebleUseCase(inmuebleRepository);
 const verificarInmuebleUseCase = new VerificarInmuebleUseCase(inmuebleRepository);
 const solicitarVisitaUseCase = new SolicitarVisitaUseCase(inmuebleRepository, agendaRepository);
 const confirmarVisitaUseCase = new ConfirmarVisitaUseCase(agendaRepository);
-
-const busquedaService = new BusquedaGeoespacialService();
 const agendaService = new AgendaService();
 
 type PasoArrendatario = "BUSQUEDA" | "FICHA" | "ENCAJE" | "COMPARAR";
@@ -108,30 +109,20 @@ export default function EspacioHome() {
   const [esSpamPrueba, setEsSpamPrueba] = useState(false);
 
   const resultadoBusqueda = useMemo(() => {
-    const base = busquedaService.buscar(inmuebles, {
+    return buscarInmueblesUseCase.ejecutar({
       centro: CENTRO_LA_CAROLINA,
       radioMetros,
       tipoInmueble: tipoFiltro,
       precioMaximoUsd: precioMaximo,
       areaMinimaM2: areaMinima,
+      largoMinimoM: largoMinimo,
+      anchoMinimoM: anchoMinimo,
       soloBanoPropio,
       soloVerificados,
       textoBusqueda,
       pagina,
       tamanoLote: 10, // RN-10
     });
-
-    const filtradosDimensionales = base.inmuebles.filter(({ inmueble }) => {
-      const dim = inmueble.dimensionReferencial;
-      if (!dim) return false;
-      return dim.largoM >= largoMinimo && dim.anchoM >= anchoMinimo;
-    });
-
-    return {
-      ...base,
-      inmuebles: filtradosDimensionales,
-      totalCoincidencias: filtradosDimensionales.length,
-    };
   }, [
     inmuebles,
     radioMetros,
@@ -396,9 +387,18 @@ export default function EspacioHome() {
 
   const parComparacion = useMemo(() => {
     if (compararIds.length !== 2) return null;
-    const a = inmuebles.find((i) => i.id === compararIds[0]);
-    const b = inmuebles.find((i) => i.id === compararIds[1]);
+    const a = inmuebleRepository.obtenerPorId(compararIds[0]);
+    const b = inmuebleRepository.obtenerPorId(compararIds[1]);
     return a && b ? { a, b } : null;
+  }, [compararIds, inmuebles]);
+
+  const resultadoComparacion = useMemo(() => {
+    if (compararIds.length !== 2) return null;
+    try {
+      return compararInmueblesUseCase.ejecutar(compararIds[0], compararIds[1]);
+    } catch {
+      return null;
+    }
   }, [compararIds, inmuebles]);
 
   return (
@@ -1098,13 +1098,32 @@ export default function EspacioHome() {
               )}
             </div>
 
-            {!parComparacion ? (
+            {!parComparacion || !resultadoComparacion ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-[#6C7A89]">
                 Selecciona 2 Inmueble desde la pestaña <strong>01 Búsqueda</strong> con el botón{" "}
                 <code>+</code> para compararlos aquí.
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-xs shadow-xs sm:grid-cols-2">
+                  <div className="flex items-center gap-2 text-[#17324D]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#20A69A]" />
+                    <span>
+                      <strong>Mejor relación $/m²:</strong>{" "}
+                      {resultadoComparacion.mejorRelacionPrecioM2Id === parComparacion.a.id
+                        ? parComparacion.a.titulo
+                        : parComparacion.b.titulo}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[#17324D]">
+                    <Ruler className="h-4 w-4 shrink-0 text-[#17324D]" />
+                    <span>
+                      <strong>Diferencia:</strong> {resultadoComparacion.diferenciaAreaM2} m² (
+                      ${resultadoComparacion.diferenciaPrecioUsd}/mes)
+                    </span>
+                  </div>
+                </div>
+                <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-slate-100 bg-[#F5F7FA]">
                     <tr>
@@ -1163,6 +1182,7 @@ export default function EspacioHome() {
                     </tr>
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
           </div>

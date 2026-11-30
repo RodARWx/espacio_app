@@ -299,6 +299,310 @@ describe("Invariantes de Dominio ESPACIO (RN-01 a RN-10)", () => {
     ).toThrow(DomainRuleViolationException);
   });
 
+  it("SolicitudVisitaCreada: se emite tras superar RN-02, RN-06 y RN-08", () => {
+    const agenda = new AgendaService();
+    const inmueble = crearInmuebleBase({ estadoPublicacion: "VERIFICADO" });
+    const ahora = new Date("2026-12-01T06:00:00");
+    const franja = new FranjaHoraria({
+      id: "fr-creada",
+      inmuebleId: inmueble.id,
+      fechaIso: "2026-12-01",
+      horaInicio: "10:00",
+      horaFin: "11:00",
+      bloqueada: false,
+    });
+
+    const solicitud = agenda.crearSolicitudVisita({
+      id: "sol-creada",
+      inmueble,
+      arrendatarioId: "arr-eventos",
+      arrendatarioNombre: "Lucía",
+      franjaHoraria: franja,
+      solicitudesExistentes: [],
+      ahora,
+    });
+
+    const eventos = solicitud.pullDomainEvents();
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0]).toMatchObject({
+      eventName: "SolicitudVisitaCreada",
+      contexto: "agendamiento-visitas",
+      aggregateId: solicitud.id,
+    });
+    expect(eventos[0].payload).toMatchObject({
+      inmuebleId: inmueble.id,
+      arrendatarioId: "arr-eventos",
+      propietarioId: inmueble.propietarioId,
+      franjaHorariaId: franja.id,
+      estado: "SOLICITADA",
+      creadaEnIso: ahora.toISOString(),
+    });
+    expect(solicitud.pullDomainEvents()).toHaveLength(0);
+  });
+
+  it("RN-01/RN-05: SolicitudVisitaConfirmada solo se emite tras superar el antisolapamiento", () => {
+    const agenda = new AgendaService();
+    const inmueble = crearInmuebleBase({ estadoPublicacion: "VERIFICADO" });
+    const franjaConfirmada = new FranjaHoraria({
+      id: "fr-confirmada",
+      inmuebleId: inmueble.id,
+      fechaIso: "2026-12-02",
+      horaInicio: "10:00",
+      horaFin: "11:00",
+      bloqueada: false,
+    });
+    const franjaSolapada = new FranjaHoraria({
+      id: "fr-solapada",
+      inmuebleId: inmueble.id,
+      fechaIso: "2026-12-02",
+      horaInicio: "10:30",
+      horaFin: "11:30",
+      bloqueada: false,
+    });
+    const franjaLibre = new FranjaHoraria({
+      id: "fr-libre",
+      inmuebleId: inmueble.id,
+      fechaIso: "2026-12-02",
+      horaInicio: "12:00",
+      horaFin: "13:00",
+      bloqueada: false,
+    });
+
+    const visitaConfirmada = new SolicitudVisita({
+      id: "sol-confirmada",
+      inmuebleId: inmueble.id,
+      arrendatarioId: "arr-a",
+      arrendatarioNombre: "Ana",
+      propietarioId: inmueble.propietarioId,
+      franjaHorariaId: franjaConfirmada.id,
+      estado: "CONFIRMADA",
+      creadaEnIso: "2026-12-01T08:00:00Z",
+    });
+    const objetivo = new SolicitudVisita({
+      id: "sol-objetivo",
+      inmuebleId: inmueble.id,
+      arrendatarioId: "arr-b",
+      arrendatarioNombre: "Luis",
+      propietarioId: inmueble.propietarioId,
+      franjaHorariaId: franjaLibre.id,
+      estado: "SOLICITADA",
+      creadaEnIso: "2026-12-01T08:30:00Z",
+    });
+    visitaConfirmada.pullDomainEvents();
+    objetivo.pullDomainEvents();
+
+    expect(() =>
+      agenda.confirmarSolicitudVisita({
+        solicitudObjetivo: objetivo,
+        franjaObjetivo: franjaSolapada,
+        todasLasSolicitudes: [visitaConfirmada, objetivo],
+        todasLasFranjas: [franjaConfirmada, franjaSolapada],
+      })
+    ).toThrow(DomainRuleViolationException);
+    expect(objetivo.estado).toBe("SOLICITADA");
+    expect(objetivo.pullDomainEvents()).toHaveLength(0);
+
+    agenda.confirmarSolicitudVisita({
+      solicitudObjetivo: objetivo,
+      franjaObjetivo: franjaLibre,
+      todasLasSolicitudes: [visitaConfirmada, objetivo],
+      todasLasFranjas: [franjaConfirmada, franjaLibre],
+    });
+
+    const eventos = objetivo.pullDomainEvents();
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0].eventName).toBe("SolicitudVisitaConfirmada");
+    expect(eventos[0].payload).toMatchObject({
+      inmuebleId: inmueble.id,
+      franjaHorariaId: franjaLibre.id,
+      estado: "CONFIRMADA",
+    });
+    expect(franjaLibre.bloqueada).toBe(true);
+    expect(agenda.obtenerContactoSiConfirmada(objetivo, inmueble)).toEqual(
+      inmueble.contactoPropietario
+    );
+  });
+
+  it("SolicitudVisitaCancelada: se emite solo cuando la transición es válida", () => {
+    const solicitud = new SolicitudVisita({
+      id: "sol-cancelada",
+      inmuebleId: "inm-eventos",
+      arrendatarioId: "arr-eventos",
+      arrendatarioNombre: "Lucía",
+      propietarioId: "prop-eventos",
+      franjaHorariaId: "fr-cancelada",
+      estado: "SOLICITADA",
+      creadaEnIso: "2026-12-01T08:00:00Z",
+    });
+    solicitud.pullDomainEvents();
+
+    solicitud.cancelar();
+    const [evento] = solicitud.pullDomainEvents();
+    expect(evento.eventName).toBe("SolicitudVisitaCancelada");
+    expect(evento.payload).toMatchObject({
+      inmuebleId: "inm-eventos",
+      franjaHorariaId: "fr-cancelada",
+      estado: "CANCELADA",
+      estadoAnterior: "SOLICITADA",
+    });
+
+    const realizada = new SolicitudVisita({
+      id: "sol-realizada",
+      inmuebleId: "inm-eventos",
+      arrendatarioId: "arr-eventos",
+      arrendatarioNombre: "Lucía",
+      propietarioId: "prop-eventos",
+      franjaHorariaId: "fr-realizada",
+      estado: "REALIZADA",
+      creadaEnIso: "2026-12-01T08:00:00Z",
+    });
+    realizada.pullDomainEvents();
+    expect(() => realizada.cancelar()).toThrow(DomainRuleViolationException);
+    expect(realizada.pullDomainEvents()).toHaveLength(0);
+  });
+
+  it("AgendaService recoge los eventos pendientes de las SolicitudVisita que gestiona", () => {
+    const agenda = new AgendaService();
+    const primera = new SolicitudVisita({
+      id: "sol-a",
+      inmuebleId: "inm-eventos",
+      arrendatarioId: "arr-a",
+      arrendatarioNombre: "Ana",
+      propietarioId: "prop-eventos",
+      franjaHorariaId: "fr-a",
+      estado: "SOLICITADA",
+      creadaEnIso: "2026-12-01T08:00:00Z",
+    });
+    const segunda = new SolicitudVisita({
+      id: "sol-b",
+      inmuebleId: "inm-eventos",
+      arrendatarioId: "arr-b",
+      arrendatarioNombre: "Luis",
+      propietarioId: "prop-eventos",
+      franjaHorariaId: "fr-b",
+      estado: "SOLICITADA",
+      creadaEnIso: "2026-12-01T08:30:00Z",
+    });
+
+    primera.cancelar();
+    expect(agenda.pullDomainEvents([primera, segunda]).map((evento) => evento.eventName)).toEqual([
+      "SolicitudVisitaCreada",
+      "SolicitudVisitaCancelada",
+      "SolicitudVisitaCreada",
+    ]);
+    expect(agenda.pullDomainEvents([primera, segunda])).toHaveLength(0);
+  });
+
+  it("RN-03/RN-09: InmueblePublicado se emite solo tras superar la publicación válida", () => {
+    const inmueble = crearInmuebleBase({ estadoPublicacion: "BORRADOR" });
+    expect(inmueble.pullDomainEvents()).toHaveLength(0);
+
+    inmueble.publicar();
+    const eventos = inmueble.pullDomainEvents();
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0]).toMatchObject({
+      eventName: "InmueblePublicado",
+      contexto: "gestion-verificacion",
+      aggregateId: inmueble.id,
+    });
+    expect(eventos[0].payload).toMatchObject({
+      propietarioId: "prop-1",
+      tipoInmueble: "COMERCIAL",
+      canonMensualUsd: 550,
+      areaUtilM2: 58,
+    });
+    expect(inmueble.pullDomainEvents()).toHaveLength(0);
+
+    const sinCroquis = crearInmuebleBase({ croquisReferencial: undefined });
+    expect(() => sinCroquis.publicar()).toThrow(DomainRuleViolationException);
+    expect(sinCroquis.pullDomainEvents()).toHaveLength(0);
+  });
+
+  it("RN-07/RN-03: InmuebleVerificado solo se emite con rol ADMINISTRADOR", () => {
+    const inmueble = crearInmuebleBase({ estadoPublicacion: "EN_REVISION" });
+    inmueble.pullDomainEvents();
+
+    expect(() => inmueble.verificarPorAdministrador("PROPIETARIO")).toThrow(
+      DomainRuleViolationException
+    );
+    expect(inmueble.pullDomainEvents()).toHaveLength(0);
+
+    inmueble.verificarPorAdministrador("ADMINISTRADOR");
+    const eventos = inmueble.pullDomainEvents();
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0].eventName).toBe("InmuebleVerificado");
+    expect(eventos[0].payload).toMatchObject({
+      propietarioId: "prop-1",
+      sector: "La Carolina, Quito",
+    });
+  });
+
+  it("RN-07/RN-09: InmueblePausadoPorSpam se emite solo por ADMINISTRADOR", () => {
+    const inmueble = crearInmuebleBase({ estadoPublicacion: "PUBLICADO" });
+    inmueble.pullDomainEvents();
+
+    expect(() => inmueble.pausarPorSpam("ARRENDATARIO", "Spam detectado")).toThrow(
+      DomainRuleViolationException
+    );
+    expect(inmueble.pullDomainEvents()).toHaveLength(0);
+
+    inmueble.pausarPorSpam("ADMINISTRADOR", "Publicidad externa detectada");
+    const eventos = inmueble.pullDomainEvents();
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0].eventName).toBe("InmueblePausadoPorSpam");
+    expect(eventos[0].payload).toMatchObject({ motivo: "Publicidad externa detectada" });
+  });
+
+  it("RN-10: paginación con tamanoLote 2 entrega la página 2 y limita páginas", () => {
+    const busqueda = new BusquedaGeoespacialService();
+    const centro = { latitud: -0.180653, longitud: -78.484942 };
+    const inmuebles = [
+      crearInmuebleBase({
+        id: "inm-pag-1",
+        estadoPublicacion: "VERIFICADO",
+        coordenadas: centro,
+      }),
+      crearInmuebleBase({
+        id: "inm-pag-2",
+        estadoPublicacion: "VERIFICADO",
+        coordenadas: { latitud: -0.18075, longitud: -78.485 },
+      }),
+      crearInmuebleBase({
+        id: "inm-pag-3",
+        estadoPublicacion: "VERIFICADO",
+        coordenadas: { latitud: -0.1809, longitud: -78.4852 },
+      }),
+    ];
+
+    const filtro = { centro, radioMetros: 5000, pagina: 2, tamanoLote: 2 };
+    const pagina2 = busqueda.buscar(inmuebles, filtro);
+    expect(pagina2.totalCoincidencias).toBe(3);
+    expect(pagina2.totalPaginas).toBe(2);
+    expect(pagina2.paginaActual).toBe(2);
+    expect(pagina2.tamanoLote).toBe(2);
+    expect(pagina2.inmuebles.map(({ inmueble }) => inmueble.id)).toEqual(["inm-pag-3"]);
+
+    const paginaFuera = busqueda.buscar(inmuebles, { ...filtro, pagina: 99 });
+    expect(paginaFuera.paginaActual).toBe(2);
+    expect(paginaFuera.inmuebles).toHaveLength(1);
+  });
+
+  it("RN-10: rechaza radioMetros fuera de rango", () => {
+    const busqueda = new BusquedaGeoespacialService();
+    const inmueble = crearInmuebleBase({ estadoPublicacion: "VERIFICADO" });
+
+    for (const radioMetros of [0, -100]) {
+      expect(() =>
+        busqueda.buscar([inmueble], {
+          centro: inmueble.coordenadas,
+          radioMetros,
+          pagina: 1,
+          tamanoLote: 2,
+        })
+      ).toThrow(DomainRuleViolationException);
+    }
+  });
+
   it("CU-02: ComparadorEspacialService calcula métricas lado a lado", () => {
     const comparador = new ComparadorEspacialService();
     const a = crearInmuebleBase({ id: "inm-a", canonMensualUsd: 550 });
