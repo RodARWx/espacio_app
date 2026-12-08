@@ -6,28 +6,43 @@
 
 ---
 
-## 1. Clasificación de Operaciones (Comandos vs. Consultas)
+## 1. Historias de Usuario Base (Trazabilidad desde PAE 2 / Página 03)
 
-Tomando como base las historias de usuario / casos de uso nucleares del negocio (`CU-01` a `CU-04`) y los Contextos Delimitados del sistema (con foco en el contexto **Core** `busqueda-catalogo` y sus contextos colaboradores `gestion-verificacion` y `agendamiento-visitas`), se clasifican las **12 operaciones** del sistema:
+Las operaciones del sistema nacen de las Historias de Usuario (`HU-01` a `HU-06`) derivadas de los 4 Casos de Uso Nucleares (`CU-01` a `CU-04`), priorizando el contexto **Core** (`busqueda-catalogo`):
 
-| # | Operación | Contexto Delimitado | Caso de Uso / Origen | Tipo | Componente en Código (`src/`) |
-| :-: | :--- | :--- | :--- | :---: | :--- |
-| 1 | `BuscarInmueblesPorProximidadYDimensiones` | `busqueda-catalogo` **(Core)** | `CU-02` / Búsqueda inicial | **Consulta (Query)** | `BuscarInmueblesUseCase` / `BusquedaGeoespacialService` |
-| 2 | `CompararInmueblesLadoALado` | `busqueda-catalogo` **(Core)** | `CU-02` / Comparador | **Consulta (Query)** | `CompararInmueblesUseCase` / `ComparadorEspacialService` |
-| 3 | `ConsultarFichaTecnicaInmueble` (y por `CodigoQR`) | `busqueda-catalogo` **(Core)** | `CU-02` / Escaneo QR en predio | **Consulta (Query)** | `InmuebleRepository.obtenerPorId` + UI Ficha |
-| 4 | `EvaluarEncajeEspacial` (*Space-Fit*) | `busqueda-catalogo` **(Core)** | `CU-02` / Validación de mobiliario | **Consulta (Query)** | Cálculo de márgenes sobre `DimensionReferencial` |
-| 5 | `PublicarInmueble` | `gestion-verificacion` | `CU-01` / Alta de espacio | **Comando (Command)** | `PublicarInmuebleUseCase` / `Inmueble.publicar()` |
-| 6 | `VerificarInmueble` | `gestion-verificacion` | `CU-04` / Auditoría admin | **Comando (Command)** | `VerificarInmuebleUseCase` (`VERIFICAR`) |
-| 7 | `PausarInmueblePorSpam` | `gestion-verificacion` | `CU-04` / Moderación anti-fraude | **Comando (Command)** | `VerificarInmuebleUseCase` (`PAUSAR_SPAM`) |
-| 8 | `ActualizarEspecificacionesEspaciales` | `gestion-verificacion` | Gestión de ficha por Propietario | **Comando (Command)** | `Inmueble.actualizarEspecificacionesEspaciales()` |
-| 9 | `SolicitarVisita` | `agendamiento-visitas` | `CU-03` / Reserva de franja | **Comando (Command)** | `SolicitarVisitaUseCase` / `AgendaService` |
-| 10 | `ConfirmarVisita` | `agendamiento-visitas` | `CU-03` / Aprobación de visita | **Comando (Command)** | `ConfirmarVisitaUseCase` / `AgendaService` |
-| 11 | `CancelarVisita` | `agendamiento-visitas` | `CU-03` / Cancelación de visita | **Comando (Command)** | `SolicitudVisita.cancelar()` |
-| 12 | `ConsultarFranjasYContacto` | `agendamiento-visitas` | `CU-03` / Agenda y privacidad | **Consulta (Query)** | `AgendaRepository` + `AgendaService.obtenerContactoSiConfirmada()` |
+| ID | Contexto Delimitado | Historia de Usuario | CU Origen |
+| :---: | :--- | :--- | :---: |
+| **`HU-01`** | `busqueda-catalogo` **(Core)** | **Como** `Arrendatario`, **quiero** buscar `Inmueble` filtrando por radio geoespacial, área útil mínima, largo/ancho y canon máximo en lotes de hasta 10 resultados cercanos, **para** evitar desplazamientos innecesarios y sobrecarga móvil. | `CU-02` |
+| **`HU-02`** | `busqueda-catalogo` **(Core)** | **Como** `Arrendatario`, **quiero** consultar la `FichaInmueble` (desde el catálogo o escaneando un `CodigoQR` en el predio), **para** revisar medidas por ambiente y el `CroquisReferencial` antes de visitar. | `CU-02` |
+| **`HU-03`** | `busqueda-catalogo` **(Core)** | **Como** `Arrendatario`, **quiero** evaluar el encaje espacial de mi mobiliario/equipo y comparar dos `Inmueble` lado a lado (`$/m² útil` y ambientes), **para** elegir objetivamente el espacio más conveniente. | `CU-02` |
+| **`HU-04`** | `gestion-verificacion` | **Como** `Propietario` verificado, **quiero** registrar, publicar y actualizar un `Inmueble` con `DimensionReferencial` y `CroquisReferencial` (sin publicidad externa), **para** atraer prospectos calificados. | `CU-01` |
+| **`HU-05`** | `gestion-verificacion` | **Como** `Administrador`, **quiero** auditar publicaciones para asignar el sello `VERIFICADO` o pausar spam comercial, **para** garantizar anuncios legítimos y seguros. | `CU-04` |
+| **`HU-06`** | `agendamiento-visitas` | **Como** `Arrendatario` y `Propietario`, **quiero** solicitar, confirmar o cancelar una `SolicitudVisita` en una `FranjaHoraria` sin solapamientos ni exposición prematura de contacto, **para** coordinar visitas seguras. | `CU-03` |
 
 ---
 
-## 2. Detalle de Comandos (Reglas Validadas y Entidades Modificadas)
+## 2. Clasificación de Operaciones (Comandos vs. Consultas)
+
+Tomando como base las historias de usuario (`HU-01` a `HU-06`) y los Contextos Delimitados del sistema (con foco en el contexto **Core** `busqueda-catalogo` y sus contextos colaboradores `gestion-verificacion` y `agendamiento-visitas`), se clasifican las **12 operaciones**:
+
+| # | Operación | Contexto Delimitado | HU / CU Origen | Tipo | Componente en Código (`src/`) |
+| :-: | :--- | :--- | :---: | :---: | :--- |
+| 1 | `BuscarInmueblesPorProximidadYDimensiones` | `busqueda-catalogo` **(Core)** | `HU-01` / `CU-02` | **Consulta (Query)** | `BuscarInmueblesUseCase` / `BusquedaGeoespacialService` |
+| 2 | `CompararInmueblesLadoALado` | `busqueda-catalogo` **(Core)** | `HU-03` / `CU-02` | **Consulta (Query)** | `CompararInmueblesUseCase` / `ComparadorEspacialService` |
+| 3 | `ConsultarFichaTecnicaInmueble` (y por `CodigoQR`) | `busqueda-catalogo` **(Core)** | `HU-02` / `CU-02` | **Consulta (Query)** | `InmuebleRepository.obtenerPorId` + UI Ficha |
+| 4 | `EvaluarEncajeEspacial` (*Space-Fit*) | `busqueda-catalogo` **(Core)** | `HU-03` / `CU-02` | **Consulta (Query)** | Cálculo de márgenes sobre `DimensionReferencial` |
+| 5 | `PublicarInmueble` | `gestion-verificacion` | `HU-04` / `CU-01` | **Comando (Command)** | `PublicarInmuebleUseCase` / `Inmueble.publicar()` |
+| 6 | `VerificarInmueble` | `gestion-verificacion` | `HU-05` / `CU-04` | **Comando (Command)** | `VerificarInmuebleUseCase` (`VERIFICAR`) |
+| 7 | `PausarInmueblePorSpam` | `gestion-verificacion` | `HU-05` / `CU-04` | **Comando (Command)** | `VerificarInmuebleUseCase` (`PAUSAR_SPAM`) |
+| 8 | `ActualizarEspecificacionesEspaciales` | `gestion-verificacion` | `HU-04` / Gestión | **Comando (Command)** | `Inmueble.actualizarEspecificacionesEspaciales()` |
+| 9 | `SolicitarVisita` | `agendamiento-visitas` | `HU-06` / `CU-03` | **Comando (Command)** | `SolicitarVisitaUseCase` / `AgendaService` |
+| 10 | `ConfirmarVisita` | `agendamiento-visitas` | `HU-06` / `CU-03` | **Comando (Command)** | `ConfirmarVisitaUseCase` / `AgendaService` |
+| 11 | `CancelarVisita` | `agendamiento-visitas` | `HU-06` / `CU-03` | **Comando (Command)** | `SolicitudVisita.cancelar()` |
+| 12 | `ConsultarFranjasYContacto` | `agendamiento-visitas` | `HU-06` / `CU-03` | **Consulta (Query)** | `AgendaRepository` + `AgendaService.obtenerContactoSiConfirmada()` |
+
+---
+
+## 3. Detalle de Comandos (Reglas Validadas y Entidades Modificadas)
 
 Cada **Comando** altera el estado del sistema, protege las invariantes del dominio antes de persistir y emite `DomainEvent` cuando corresponde:
 
@@ -43,11 +58,11 @@ Cada **Comando** altera el estado del sistema, protege las invariantes del domin
 
 ---
 
-## 3. Modelos de Lectura (DTOs) para Cada Consulta
+## 4. Modelos de Lectura (DTOs) para Cada Consulta
 
 Las **Consultas** no modifican estado ni deben exponer el agregado completo con datos sensibles (como `contactoPropietario` o `documentoIdentidad` antes de confirmar visita, respetando `RN-05` y privacidad). Cada pantalla proyecta únicamente los datos que necesita:
 
-### 3.1. `BuscarInmueblesPorProximidadYDimensiones` → Pantalla 01: Catálogo y Filtros
+### 4.1. `BuscarInmueblesPorProximidadYDimensiones` → Pantalla 01: Catálogo y Filtros
 - **Qué necesita la pantalla:** Tarjetas resumidas con medidas generales, precio, sector, distancia en metros al punto de interés, insignia `VERIFICADO` y token QR, más metadatos de paginación.
 
 ```ts
@@ -75,7 +90,7 @@ export interface ResultadoCatalogoPaginadoDTO {
 }
 ```
 
-### 3.2. `ConsultarFichaTecnicaInmueble` → Pantalla 02: FichaInmueble (y entrada `CodigoQR`)
+### 4.2. `ConsultarFichaTecnicaInmueble` → Pantalla 02: FichaInmueble (y entrada `CodigoQR`)
 - **Qué necesita la pantalla:** Información completa espacial, desglose de ambientes, zonas del croquis 2D, relación `$/m²`, amenidades y franjas horarias disponibles del inmueble (sin revelar teléfono/correo del dueño hasta confirmar visita).
 
 ```ts
@@ -113,7 +128,7 @@ export interface FichaInmuebleDetalleDTO {
 }
 ```
 
-### 3.3. `CompararInmueblesLadoALado` → Pantalla 04: Modal Comparador (`ComparadorModal.tsx`)
+### 4.3. `CompararInmueblesLadoALado` → Pantalla 04: Modal Comparador (`ComparadorModal.tsx`)
 - **Qué necesita la pantalla:** Dos resúmenes técnicos comparables lado a lado con indicadores de ganador por `$/m²` y superficie útil.
 
 ```ts
@@ -141,7 +156,7 @@ export interface ComparacionEspacialDTO {
 }
 ```
 
-### 3.4. `EvaluarEncajeEspacial` → Pantalla 03: Encaje Espacial (*Space-Fit*)
+### 4.4. `EvaluarEncajeEspacial` → Pantalla 03: Encaje Espacial (*Space-Fit*)
 - **Qué necesita la pantalla:** Saber si el equipo/mobiliario del usuario (más holgura opcional de `0.5m`) cabe en el `largoM` y `anchoM` del inmueble seleccionado.
 
 ```ts
@@ -157,7 +172,7 @@ export interface EvaluacionEncajeDTO {
 }
 ```
 
-### 3.5. `ConsultarFranjasYContacto` → Agenda de Visitas
+### 4.5. `ConsultarFranjasYContacto` → Agenda de Visitas
 - **Qué necesita la pantalla:** Listado de franjas horarias del inmueble y estado de solicitudes, exponiendo `contactoDirecto` **únicamente** cuando `estado` es `CONFIRMADA` o `REALIZADA` (`RN-05`).
 
 ```ts
@@ -181,7 +196,7 @@ export interface SolicitudVisitaEstadoDTO {
 
 ---
 
-## 4. Consulta Crítica (Más Frecuente y Costosa)
+## 5. Consulta Crítica (Más Frecuente y Costosa)
 
 ### Consulta identificada: **`BuscarInmueblesPorProximidadYDimensiones`** (`BuscarInmueblesUseCase` / `BusquedaGeoespacialService`)
 
