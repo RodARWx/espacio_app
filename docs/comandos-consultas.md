@@ -6,39 +6,43 @@
 
 ---
 
-## 1. Historias de Usuario Base (Trazabilidad desde PAE 2 / Página 03)
+## 1. Historias de Usuario y Casos de Uso Base (Trazabilidad desde PAE 2 / Página 03)
 
-Las operaciones del sistema nacen de las Historias de Usuario (`HU-01` a `HU-06`) derivadas de los 4 Casos de Uso Nucleares (`CU-01` a `CU-04`), priorizando el contexto **Core** (`busqueda-catalogo`):
+Las operaciones del sistema nacen de **10 Casos de Uso (`CU-01` a `CU-10`)** y **10 Historias de Usuario (`HU-01` a `HU-10`)**, priorizando el contexto **Core** (`busqueda-catalogo`):
 
 | ID | Contexto Delimitado | Historia de Usuario | CU Origen |
 | :---: | :--- | :--- | :---: |
-| **`HU-01`** | `busqueda-catalogo` **(Core)** | **Como** `Arrendatario`, **quiero** buscar `Inmueble` filtrando por radio geoespacial, área útil mínima, largo/ancho y canon máximo en lotes de hasta 10 resultados cercanos, **para** evitar desplazamientos innecesarios y sobrecarga móvil. | `CU-02` |
-| **`HU-02`** | `busqueda-catalogo` **(Core)** | **Como** `Arrendatario`, **quiero** consultar la `FichaInmueble` (desde el catálogo o escaneando un `CodigoQR` en el predio), **para** revisar medidas por ambiente y el `CroquisReferencial` antes de visitar. | `CU-02` |
-| **`HU-03`** | `busqueda-catalogo` **(Core)** | **Como** `Arrendatario`, **quiero** evaluar el encaje espacial de mi mobiliario/equipo y comparar dos `Inmueble` lado a lado (`$/m² útil` y ambientes), **para** elegir objetivamente el espacio más conveniente. | `CU-02` |
-| **`HU-04`** | `gestion-verificacion` | **Como** `Propietario` verificado, **quiero** registrar, publicar y actualizar un `Inmueble` con `DimensionReferencial` y `CroquisReferencial` (sin publicidad externa), **para** atraer prospectos calificados. | `CU-01` |
-| **`HU-05`** | `gestion-verificacion` | **Como** `Administrador`, **quiero** auditar publicaciones para asignar el sello `VERIFICADO` o pausar spam comercial, **para** garantizar anuncios legítimos y seguros. | `CU-04` |
-| **`HU-06`** | `agendamiento-visitas` | **Como** `Arrendatario` y `Propietario`, **quiero** solicitar, confirmar o cancelar una `SolicitudVisita` en una `FranjaHoraria` sin solapamientos ni exposición prematura de contacto, **para** coordinar visitas seguras. | `CU-03` |
+| **`HU-01`** | `gestion-verificacion` | **Como** `Propietario` verificado, **quiero** registrar y publicar un `Inmueble` con `DimensionReferencial` y `CroquisReferencial` (sin publicidad externa), **para** atraer prospectos calificados. | `CU-01` |
+| **`HU-02`** | `busqueda-catalogo` **(Core)** | **Como** `Arrendatario`, **quiero** buscar `Inmueble` filtrando por radio geoespacial, área útil mínima, largo/ancho y canon máximo en lotes de hasta 10 resultados cercanos, **para** evitar desplazamientos innecesarios y sobrecarga móvil. | `CU-02` |
+| **`HU-03`** | `agendamiento-visitas` | **Como** `Arrendatario` y `Propietario`, **quiero** solicitar y confirmar una `SolicitudVisita` en una `FranjaHoraria` disponible sin solapamientos ni exposición prematura de contacto, **para** coordinar visitas presenciales seguras. | `CU-03` |
+| **`HU-04`** | `gestion-verificacion` | **Como** `Administrador`, **quiero** auditar publicaciones y asignar el sello `VERIFICADO` tras validar identidad y medidas, **para** generar confianza en la plataforma. | `CU-04` |
+| **`HU-05`** | `busqueda-catalogo` **(Core)** | **Como** `Arrendatario`, **quiero** comparar dos `Inmueble` lado a lado (`$/m² útil`, área y ambientes), **para** elegir objetivamente el espacio más conveniente. | `CU-05` |
+| **`HU-06`** | `busqueda-catalogo` **(Core)** | **Como** `Arrendatario`, **quiero** consultar la `FichaInmueble` (desde el catálogo o escaneando un `CodigoQR` en el predio), **para** revisar el desglose de medidas y el `CroquisReferencial` antes de visitar. | `CU-06` |
+| **`HU-07`** | `busqueda-catalogo` **(Core)** | **Como** `Arrendatario`, **quiero** evaluar el encaje espacial de mi mobiliario o equipos con holgura (*Space-Fit*), **para** comprobar con precisión métrica si caben antes de agendar. | `CU-07` |
+| **`HU-08`** | `gestion-verificacion` | **Como** `Propietario`, **quiero** actualizar dimensiones o dirección de mi `Inmueble` cuando no existan visitas `CONFIRMADA` pendientes, **para** mantener la ficha exacta sin engañar a visitantes confirmados. | `CU-08` |
+| **`HU-09`** | `gestion-verificacion` | **Como** `Administrador`, **quiero** pausar publicaciones detectadas como propaganda comercial externa o fraude, **para** mantener el catálogo libre de spam. | `CU-09` |
+| **`HU-10`** | `agendamiento-visitas` | **Como** `Arrendatario` y `Propietario`, **quiero** consultar franjas, cancelar visitas pendientes y acceder al contacto solo tras la confirmación, **para** gestionar la agenda con privacidad progresiva. | `CU-10` |
 
 ---
 
 ## 2. Clasificación de Operaciones (Comandos vs. Consultas)
 
-Tomando como base las historias de usuario (`HU-01` a `HU-06`) y los Contextos Delimitados del sistema (con foco en el contexto **Core** `busqueda-catalogo` y sus contextos colaboradores `gestion-verificacion` y `agendamiento-visitas`), se clasifican las **12 operaciones**:
+Tomando como base los **10 Casos de Uso / Historias de Usuario (`CU-01`..`CU-10` / `HU-01`..`HU-10`)** y los Contextos Delimitados del sistema (con foco en el contexto **Core** `busqueda-catalogo` y sus contextos colaboradores `gestion-verificacion` y `agendamiento-visitas`), se clasifican las **12 operaciones**:
 
 | # | Operación | Contexto Delimitado | HU / CU Origen | Tipo | Componente en Código (`src/`) |
 | :-: | :--- | :--- | :---: | :---: | :--- |
-| 1 | `BuscarInmueblesPorProximidadYDimensiones` | `busqueda-catalogo` **(Core)** | `HU-01` / `CU-02` | **Consulta (Query)** | `BuscarInmueblesUseCase` / `BusquedaGeoespacialService` |
-| 2 | `CompararInmueblesLadoALado` | `busqueda-catalogo` **(Core)** | `HU-03` / `CU-02` | **Consulta (Query)** | `CompararInmueblesUseCase` / `ComparadorEspacialService` |
-| 3 | `ConsultarFichaTecnicaInmueble` (y por `CodigoQR`) | `busqueda-catalogo` **(Core)** | `HU-02` / `CU-02` | **Consulta (Query)** | `InmuebleRepository.obtenerPorId` + UI Ficha |
-| 4 | `EvaluarEncajeEspacial` (*Space-Fit*) | `busqueda-catalogo` **(Core)** | `HU-03` / `CU-02` | **Consulta (Query)** | Cálculo de márgenes sobre `DimensionReferencial` |
-| 5 | `PublicarInmueble` | `gestion-verificacion` | `HU-04` / `CU-01` | **Comando (Command)** | `PublicarInmuebleUseCase` / `Inmueble.publicar()` |
-| 6 | `VerificarInmueble` | `gestion-verificacion` | `HU-05` / `CU-04` | **Comando (Command)** | `VerificarInmuebleUseCase` (`VERIFICAR`) |
-| 7 | `PausarInmueblePorSpam` | `gestion-verificacion` | `HU-05` / `CU-04` | **Comando (Command)** | `VerificarInmuebleUseCase` (`PAUSAR_SPAM`) |
-| 8 | `ActualizarEspecificacionesEspaciales` | `gestion-verificacion` | `HU-04` / Gestión | **Comando (Command)** | `Inmueble.actualizarEspecificacionesEspaciales()` |
-| 9 | `SolicitarVisita` | `agendamiento-visitas` | `HU-06` / `CU-03` | **Comando (Command)** | `SolicitarVisitaUseCase` / `AgendaService` |
-| 10 | `ConfirmarVisita` | `agendamiento-visitas` | `HU-06` / `CU-03` | **Comando (Command)** | `ConfirmarVisitaUseCase` / `AgendaService` |
-| 11 | `CancelarVisita` | `agendamiento-visitas` | `HU-06` / `CU-03` | **Comando (Command)** | `SolicitudVisita.cancelar()` |
-| 12 | `ConsultarFranjasYContacto` | `agendamiento-visitas` | `HU-06` / `CU-03` | **Consulta (Query)** | `AgendaRepository` + `AgendaService.obtenerContactoSiConfirmada()` |
+| 1 | `BuscarInmueblesPorProximidadYDimensiones` | `busqueda-catalogo` **(Core)** | `HU-02` / `CU-02` | **Consulta (Query)** | `BuscarInmueblesUseCase` / `BusquedaGeoespacialService` |
+| 2 | `CompararInmueblesLadoALado` | `busqueda-catalogo` **(Core)** | `HU-05` / `CU-05` | **Consulta (Query)** | `CompararInmueblesUseCase` / `ComparadorEspacialService` |
+| 3 | `ConsultarFichaTecnicaInmueble` (y por `CodigoQR`) | `busqueda-catalogo` **(Core)** | `HU-06` / `CU-06` | **Consulta (Query)** | `InmuebleRepository.obtenerPorId` + UI Ficha |
+| 4 | `EvaluarEncajeEspacial` (*Space-Fit*) | `busqueda-catalogo` **(Core)** | `HU-07` / `CU-07` | **Consulta (Query)** | Cálculo de márgenes sobre `DimensionReferencial` |
+| 5 | `PublicarInmueble` | `gestion-verificacion` | `HU-01` / `CU-01` | **Comando (Command)** | `PublicarInmuebleUseCase` / `Inmueble.publicar()` |
+| 6 | `VerificarInmueble` | `gestion-verificacion` | `HU-04` / `CU-04` | **Comando (Command)** | `VerificarInmuebleUseCase` (`VERIFICAR`) |
+| 7 | `PausarInmueblePorSpam` | `gestion-verificacion` | `HU-09` / `CU-09` | **Comando (Command)** | `VerificarInmuebleUseCase` (`PAUSAR_SPAM`) |
+| 8 | `ActualizarEspecificacionesEspaciales` | `gestion-verificacion` | `HU-08` / `CU-08` | **Comando (Command)** | `Inmueble.actualizarEspecificacionesEspaciales()` |
+| 9 | `SolicitarVisita` | `agendamiento-visitas` | `HU-03` / `CU-03` | **Comando (Command)** | `SolicitarVisitaUseCase` / `AgendaService` |
+| 10 | `ConfirmarVisita` | `agendamiento-visitas` | `HU-03` / `CU-03` | **Comando (Command)** | `ConfirmarVisitaUseCase` / `AgendaService` |
+| 11 | `CancelarVisita` | `agendamiento-visitas` | `HU-10` / `CU-10` | **Comando (Command)** | `SolicitudVisita.cancelar()` |
+| 12 | `ConsultarFranjasYContacto` | `agendamiento-visitas` | `HU-10` / `CU-10` | **Consulta (Query)** | `AgendaRepository` + `AgendaService.obtenerContactoSiConfirmada()` |
 
 ---
 
