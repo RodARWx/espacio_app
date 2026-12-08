@@ -2,86 +2,10 @@ import { describe, expect, it } from "vitest";
 import { AgendaService } from "@/domain/agendamiento-visitas/AgendaService";
 import { FranjaHoraria } from "@/domain/agendamiento-visitas/FranjaHoraria";
 import { SolicitudVisita } from "@/domain/agendamiento-visitas/SolicitudVisita";
-import { BusquedaGeoespacialService } from "@/domain/busqueda-catalogo/BusquedaGeoespacialService";
-import { ComparadorEspacialService } from "@/domain/busqueda-catalogo/ComparadorEspacialService";
-import { CroquisReferencial } from "@/domain/gestion-verificacion/CroquisReferencial";
-import { DimensionReferencial } from "@/domain/gestion-verificacion/DimensionReferencial";
-import { Inmueble } from "@/domain/gestion-verificacion/Inmueble";
 import { DomainRuleViolationException } from "@/domain/shared/DomainRuleViolationException";
+import { crearInmuebleBase } from "./fixtures";
 
-function crearDimensionEjemplo(): DimensionReferencial {
-  return new DimensionReferencial({
-    areaUtilM2: 58,
-    largoM: 10,
-    anchoM: 5.8,
-    ambientes: [
-      { nombre: "Área principal", largoM: 7.5, anchoM: 5.8, areaM2: 43.5 },
-      { nombre: "Baño privado", largoM: 2.5, anchoM: 2.0, areaM2: 5.0 },
-    ],
-  });
-}
-
-function crearCroquisEjemplo(): CroquisReferencial {
-  return new CroquisReferencial({
-    descripcionDistribucion: "Planta libre con recepción frontal y baño privado al fondo.",
-    zonas: [
-      {
-        etiqueta: "Área de atención",
-        xPorcentaje: 5,
-        yPorcentaje: 10,
-        anchoPorcentaje: 65,
-        altoPorcentaje: 80,
-        medidaTexto: "7.5m × 5.8m",
-      },
-      {
-        etiqueta: "Baño",
-        xPorcentaje: 72,
-        yPorcentaje: 10,
-        anchoPorcentaje: 23,
-        altoPorcentaje: 35,
-        medidaTexto: "2.5m × 2.0m",
-      },
-    ],
-  });
-}
-
-function crearInmuebleBase(overrides: Partial<ConstructorParameters<typeof Inmueble>[0]> = {}): Inmueble {
-  return new Inmueble({
-    id: "inm-test-1",
-    titulo: "Local comercial La Carolina",
-    descripcion: "Ideal para peluquería o estudio",
-    tipoInmueble: "COMERCIAL",
-    canonMensualUsd: 550,
-    sector: "La Carolina, Quito",
-    direccion: "Av. Amazonas y República",
-    coordenadas: { latitud: -0.180653, longitud: -78.484942 },
-    propietarioId: "prop-1",
-    contactoPropietario: {
-      nombreCompleto: "Carlos Mendoza",
-      telefono: "0991234567",
-      correoElectronico: "carlos@espacio.ec",
-    },
-    banoPropio: true,
-    amenidades: ["Agua potable", "Medidor independiente"],
-    imagenesUrl: [],
-    dimensionReferencial: crearDimensionEjemplo(),
-    croquisReferencial: crearCroquisEjemplo(),
-    verificacionAnunciante: {
-      propietarioId: "prop-1",
-      documentoIdentidad: "1712345678",
-      identidadComprobada: true,
-      esPublicidadComercialExterna: false,
-    },
-    estadoPublicacion: "BORRADOR",
-    codigoQR: {
-      token: "QR-TEST-01",
-      urlDirecta: "/?inmueble=inm-test-1",
-    },
-    ...overrides,
-  });
-}
-
-describe("Invariantes de Dominio ESPACIO (RN-01 a RN-10)", () => {
+describe("Dominio Agendamiento y Visitas (RN-01, RN-02, RN-05, RN-06, RN-08)", () => {
   it("RN-01: No permite confirmar dos SolicitudVisita que compartan o solapen la misma FranjaHoraria", () => {
     const agenda = new AgendaService();
     const franjaA = new FranjaHoraria({
@@ -159,24 +83,6 @@ describe("Invariantes de Dominio ESPACIO (RN-01 a RN-10)", () => {
     ).toThrow(DomainRuleViolationException);
   });
 
-  it("RN-03: Impide pasar un Inmueble a PUBLICADO sin DimensionReferencial o CroquisReferencial", () => {
-    const sinCroquis = crearInmuebleBase({ croquisReferencial: undefined });
-    expect(() => sinCroquis.publicar()).toThrow(DomainRuleViolationException);
-
-    const sinDimension = crearInmuebleBase({ dimensionReferencial: undefined });
-    expect(() => sinDimension.publicar()).toThrow(DomainRuleViolationException);
-  });
-
-  it("RN-04: Impide alterar dimensiones o dirección mientras existan visitas CONFIRMADA pendientes", () => {
-    const inmueble = crearInmuebleBase({ estadoPublicacion: "PUBLICADO" });
-    expect(() =>
-      inmueble.actualizarEspecificacionesEspaciales({
-        nuevaDireccion: "Otra dirección 123",
-        tieneVisitasConfirmadasPendientes: true,
-      })
-    ).toThrow(DomainRuleViolationException);
-  });
-
   it("RN-05: Solo revela datos de contacto cuando SolicitudVisita pasa a CONFIRMADA", () => {
     const agenda = new AgendaService();
     const inmueble = crearInmuebleBase({ estadoPublicacion: "VERIFICADO" });
@@ -212,15 +118,6 @@ describe("Invariantes de Dominio ESPACIO (RN-01 a RN-10)", () => {
           creadaEnIso: "2026-11-30T10:00:00Z",
         })
     ).toThrow(DomainRuleViolationException);
-  });
-
-  it("RN-07: Solo un Administrador puede asignar el estado VERIFICADO", () => {
-    const inmueble = crearInmuebleBase({ estadoPublicacion: "EN_REVISION" });
-    expect(() => inmueble.verificarPorAdministrador("PROPIETARIO")).toThrow(
-      DomainRuleViolationException
-    );
-    inmueble.verificarPorAdministrador("ADMINISTRADOR");
-    expect(inmueble.estadoPublicacion).toBe("VERIFICADO");
   });
 
   it("RN-08: Impide a un Arrendatario mantener más de 3 SolicitudVisita en estado SOLICITADA", () => {
@@ -259,42 +156,6 @@ describe("Invariantes de Dominio ESPACIO (RN-01 a RN-10)", () => {
         franjaHoraria: franja,
         solicitudesExistentes: activas,
         ahora,
-      })
-    ).toThrow(DomainRuleViolationException);
-  });
-
-  it("RN-09: Impide publicar publicidad comercial externa o sin identidad comprobada", () => {
-    const spam = crearInmuebleBase({
-      verificacionAnunciante: {
-        propietarioId: "prop-1",
-        documentoIdentidad: "1712345678",
-        identidadComprobada: true,
-        esPublicidadComercialExterna: true,
-      },
-    });
-    expect(() => spam.publicar()).toThrow(DomainRuleViolationException);
-
-    const sinIdentidad = crearInmuebleBase({
-      verificacionAnunciante: {
-        propietarioId: "prop-1",
-        documentoIdentidad: "1712345678",
-        identidadComprobada: false,
-        esPublicidadComercialExterna: false,
-      },
-    });
-    expect(() => sinIdentidad.publicar()).toThrow(DomainRuleViolationException);
-  });
-
-  it("RN-10: Impide despachar más de 10 Inmueble por lote en BusquedaGeoespacialService", () => {
-    const busqueda = new BusquedaGeoespacialService();
-    const inmueble = crearInmuebleBase({ estadoPublicacion: "VERIFICADO" });
-
-    expect(() =>
-      busqueda.buscar([inmueble], {
-        centro: { latitud: -0.180653, longitud: -78.484942 },
-        radioMetros: 5000,
-        pagina: 1,
-        tamanoLote: 11,
       })
     ).toThrow(DomainRuleViolationException);
   });
@@ -491,124 +352,5 @@ describe("Invariantes de Dominio ESPACIO (RN-01 a RN-10)", () => {
       "SolicitudVisitaCreada",
     ]);
     expect(agenda.pullDomainEvents([primera, segunda])).toHaveLength(0);
-  });
-
-  it("RN-03/RN-09: InmueblePublicado se emite solo tras superar la publicación válida", () => {
-    const inmueble = crearInmuebleBase({ estadoPublicacion: "BORRADOR" });
-    expect(inmueble.pullDomainEvents()).toHaveLength(0);
-
-    inmueble.publicar();
-    const eventos = inmueble.pullDomainEvents();
-    expect(eventos).toHaveLength(1);
-    expect(eventos[0]).toMatchObject({
-      eventName: "InmueblePublicado",
-      contexto: "gestion-verificacion",
-      aggregateId: inmueble.id,
-    });
-    expect(eventos[0].payload).toMatchObject({
-      propietarioId: "prop-1",
-      tipoInmueble: "COMERCIAL",
-      canonMensualUsd: 550,
-      areaUtilM2: 58,
-    });
-    expect(inmueble.pullDomainEvents()).toHaveLength(0);
-
-    const sinCroquis = crearInmuebleBase({ croquisReferencial: undefined });
-    expect(() => sinCroquis.publicar()).toThrow(DomainRuleViolationException);
-    expect(sinCroquis.pullDomainEvents()).toHaveLength(0);
-  });
-
-  it("RN-07/RN-03: InmuebleVerificado solo se emite con rol ADMINISTRADOR", () => {
-    const inmueble = crearInmuebleBase({ estadoPublicacion: "EN_REVISION" });
-    inmueble.pullDomainEvents();
-
-    expect(() => inmueble.verificarPorAdministrador("PROPIETARIO")).toThrow(
-      DomainRuleViolationException
-    );
-    expect(inmueble.pullDomainEvents()).toHaveLength(0);
-
-    inmueble.verificarPorAdministrador("ADMINISTRADOR");
-    const eventos = inmueble.pullDomainEvents();
-    expect(eventos).toHaveLength(1);
-    expect(eventos[0].eventName).toBe("InmuebleVerificado");
-    expect(eventos[0].payload).toMatchObject({
-      propietarioId: "prop-1",
-      sector: "La Carolina, Quito",
-    });
-  });
-
-  it("RN-07/RN-09: InmueblePausadoPorSpam se emite solo por ADMINISTRADOR", () => {
-    const inmueble = crearInmuebleBase({ estadoPublicacion: "PUBLICADO" });
-    inmueble.pullDomainEvents();
-
-    expect(() => inmueble.pausarPorSpam("ARRENDATARIO", "Spam detectado")).toThrow(
-      DomainRuleViolationException
-    );
-    expect(inmueble.pullDomainEvents()).toHaveLength(0);
-
-    inmueble.pausarPorSpam("ADMINISTRADOR", "Publicidad externa detectada");
-    const eventos = inmueble.pullDomainEvents();
-    expect(eventos).toHaveLength(1);
-    expect(eventos[0].eventName).toBe("InmueblePausadoPorSpam");
-    expect(eventos[0].payload).toMatchObject({ motivo: "Publicidad externa detectada" });
-  });
-
-  it("RN-10: paginación con tamanoLote 2 entrega la página 2 y limita páginas", () => {
-    const busqueda = new BusquedaGeoespacialService();
-    const centro = { latitud: -0.180653, longitud: -78.484942 };
-    const inmuebles = [
-      crearInmuebleBase({
-        id: "inm-pag-1",
-        estadoPublicacion: "VERIFICADO",
-        coordenadas: centro,
-      }),
-      crearInmuebleBase({
-        id: "inm-pag-2",
-        estadoPublicacion: "VERIFICADO",
-        coordenadas: { latitud: -0.18075, longitud: -78.485 },
-      }),
-      crearInmuebleBase({
-        id: "inm-pag-3",
-        estadoPublicacion: "VERIFICADO",
-        coordenadas: { latitud: -0.1809, longitud: -78.4852 },
-      }),
-    ];
-
-    const filtro = { centro, radioMetros: 5000, pagina: 2, tamanoLote: 2 };
-    const pagina2 = busqueda.buscar(inmuebles, filtro);
-    expect(pagina2.totalCoincidencias).toBe(3);
-    expect(pagina2.totalPaginas).toBe(2);
-    expect(pagina2.paginaActual).toBe(2);
-    expect(pagina2.tamanoLote).toBe(2);
-    expect(pagina2.inmuebles.map(({ inmueble }) => inmueble.id)).toEqual(["inm-pag-3"]);
-
-    const paginaFuera = busqueda.buscar(inmuebles, { ...filtro, pagina: 99 });
-    expect(paginaFuera.paginaActual).toBe(2);
-    expect(paginaFuera.inmuebles).toHaveLength(1);
-  });
-
-  it("RN-10: rechaza radioMetros fuera de rango", () => {
-    const busqueda = new BusquedaGeoespacialService();
-    const inmueble = crearInmuebleBase({ estadoPublicacion: "VERIFICADO" });
-
-    for (const radioMetros of [0, -100]) {
-      expect(() =>
-        busqueda.buscar([inmueble], {
-          centro: inmueble.coordenadas,
-          radioMetros,
-          pagina: 1,
-          tamanoLote: 2,
-        })
-      ).toThrow(DomainRuleViolationException);
-    }
-  });
-
-  it("CU-02: ComparadorEspacialService calcula métricas lado a lado", () => {
-    const comparador = new ComparadorEspacialService();
-    const a = crearInmuebleBase({ id: "inm-a", canonMensualUsd: 550 });
-    const b = crearInmuebleBase({ id: "inm-b", canonMensualUsd: 620 });
-    const res = comparador.comparar(a, b);
-    expect(res.mejorRelacionPrecioM2Id).toBe("inm-a");
-    expect(res.diferenciaPrecioUsd).toBe(70);
   });
 });
