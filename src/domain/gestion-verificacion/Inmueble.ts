@@ -1,3 +1,4 @@
+import { crearDomainEvent, DomainEvent } from "@/domain/shared/DomainEvent";
 import { DomainRuleViolationException } from "@/domain/shared/DomainRuleViolationException";
 import {
   CodigoQR,
@@ -57,6 +58,7 @@ export class Inmueble {
   public verificacionAnunciante: VerificacionAnunciante;
   public estadoPublicacion: EstadoPublicacion;
   public readonly codigoQR: CodigoQR;
+  private domainEvents: DomainEvent[] = [];
 
   constructor(props: PropiedadesInmueble) {
     this.id = props.id;
@@ -114,6 +116,19 @@ export class Inmueble {
     }
 
     this.estadoPublicacion = "PUBLICADO";
+    this.domainEvents.push(
+      crearDomainEvent({
+        eventName: "InmueblePublicado",
+        aggregateId: this.id,
+        contexto: "gestion-verificacion",
+        payload: {
+          propietarioId: this.propietarioId,
+          tipoInmueble: this.tipoInmueble,
+          canonMensualUsd: this.canonMensualUsd,
+          areaUtilM2: this.dimensionReferencial.areaUtilM2,
+        },
+      })
+    );
   }
 
   /**
@@ -172,6 +187,17 @@ export class Inmueble {
     }
 
     this.estadoPublicacion = "VERIFICADO";
+    this.domainEvents.push(
+      crearDomainEvent({
+        eventName: "InmuebleVerificado",
+        aggregateId: this.id,
+        contexto: "gestion-verificacion",
+        payload: {
+          propietarioId: this.propietarioId,
+          sector: this.sector,
+        },
+      })
+    );
   }
 
   public pausarPorSpam(rolEjecutor: RolActor, motivo: string): void {
@@ -187,6 +213,20 @@ export class Inmueble {
       observacionAuditoria: motivo,
     };
     this.estadoPublicacion = "PAUSADO";
+    this.domainEvents.push(
+      crearDomainEvent({
+        eventName: "InmueblePausadoPorSpam",
+        aggregateId: this.id,
+        contexto: "gestion-verificacion",
+        payload: { motivo },
+      })
+    );
+  }
+
+  public pullDomainEvents(): DomainEvent[] {
+    const eventos = [...this.domainEvents];
+    this.domainEvents = [];
+    return eventos;
   }
 
   public get precioPorM2Util(): number {
